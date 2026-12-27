@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SabroS Console</title>
+<meta name="claude:search" content="SabroS Console es una consola de videojuegos en el navegador para importar, guardar y jugar juegos HTML. Tiene estilo de vidrio líquido, temas y soporte para teclado y mando.">
+<style>
+:root{--a:#ff7a59;--b:#7b5cff;--blur:22px;--card:190px;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0;font-family:"Trebuchet MS",ui-rounded,system-ui,sans-serif}
+html,body{height:100%}body{background:#140f2e;color:#fff;overflow:hidden;color-scheme:dark}
+.blob{position:fixed;width:65vmax;height:65vmax;border-radius:50%;filter:blur(70px);opacity:.6;background:var(--a);top:-25vmax;left:-15vmax;animation:f 16s ease-in-out infinite alternate}
+.blob+.blob{background:var(--b);top:auto;left:auto;bottom:-30vmax;right:-20vmax;animation-delay:-8s}
+@keyframes f{to{transform:translate(14vw,10vh) scale(1.25)}}
+.glass{background:linear-gradient(135deg,#ffffff2e,#ffffff0a);backdrop-filter:blur(var(--blur)) saturate(170%);-webkit-backdrop-filter:blur(var(--blur)) saturate(170%);border:1px solid #ffffff40;box-shadow:inset 0 1px 0 #ffffff70,0 18px 40px #0005}
+#app{position:relative;height:100%;display:flex;flex-direction:column;gap:14px;padding:14px}
+header,nav{display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:30px}
+header b{font-size:1.2rem;margin-right:auto}
+nav{justify-content:center;align-self:center;flex-wrap:wrap}
+button,input,label.btn{font-size:.95rem;color:#fff;border:1px solid #ffffff35;background:#ffffff18;border-radius:20px;padding:9px 15px;cursor:pointer;transition:.25s cubic-bezier(.3,1.6,.5,1)}
+button:hover,label.btn:hover{transform:scale(1.07)}button:active{transform:scale(.93)}
+button.on{background:var(--a);border-color:#fff8}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+main{flex:1;overflow:auto;padding:16px 6px}
+#hello{font-size:clamp(1.6rem,5vw,2.6rem);margin:0 0 18px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--card),44%),1fr));gap:18px}
+.g{position:relative;aspect-ratio:3/4;border-radius:28px;cursor:pointer;overflow:hidden;transition:.35s cubic-bezier(.3,1.6,.5,1);animation:in .5s backwards}
+.g:hover,.g:focus{transform:translateY(-8px) scale(1.04);box-shadow:0 0 0 3px #fff,0 24px 50px #0008}
+.art{position:absolute;inset:0;display:grid;place-items:center;font-size:4.5rem}
+.g span{position:absolute;left:8px;right:8px;bottom:8px;padding:10px;border-radius:20px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.g button{position:absolute;top:8px;right:8px;z-index:2;padding:6px 11px}
+@keyframes in{from{opacity:0;transform:scale(.8) translateY(30px)}}
+.modal{position:fixed;inset:0;display:grid;place-items:center;background:#0006;padding:16px;z-index:5}
+.modal>div{width:min(440px,100%);max-height:85%;overflow:auto;padding:22px;border-radius:32px;display:flex;flex-direction:column;gap:14px;animation:in .35s}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#play{position:fixed;inset:0;z-index:8;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);animation:in .4s}
+#play iframe{flex:1;border:0;width:100%;background:#fff}
+#bar{display:flex;gap:8px;padding:6px;justify-content:center}
+#boot{position:fixed;inset:0;z-index:9;background:#140f2e;display:grid;place-items:center;font-size:clamp(2.2rem,11vw,5rem);font-weight:bold;animation:out .5s 1.7s forwards}
+#boot i{font-style:normal;animation:in 1s cubic-bezier(.3,1.8,.5,1)}
+@keyframes out{to{opacity:0;visibility:hidden}}
+.drag #app{outline:4px dashed #fff;outline-offset:-10px}
+[hidden]{display:none!important}
+.calm *{animation-duration:.01s!important;animation-delay:0s!important;transition:none!important}
+button,label.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;font-weight:bold;background:linear-gradient(#ffffff38,#ffffff0d);box-shadow:inset 0 1px 0 #fff6,0 6px 16px #0004}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+button.on,label.add{background:linear-gradient(135deg,var(--a),var(--b));border-color:#fffa;box-shadow:inset 0 2px 0 #fff7,0 8px 22px #0006}
+#full,.g button{width:44px;padding:0}
+nav>*{flex-direction:column;gap:3px;font-size:.75rem!important;min-width:76px;padding:8px 10px!important;border-radius:22px!important}
+header b{display:flex;align-items:center;gap:8px}
+.cover{width:100%;height:100%;object-fit:cover}
+.g .star{position:absolute;top:14px;left:14px;fill:#ffd84d;stroke:#ffd84d;filter:drop-shadow(0 1px 3px #000)}
+</style></head><body>
+<div class="blob"></div><div class="blob"></div>
+<div id="app">
+<header class="glass"><b data-i="pad">SabroS</b><span id="bat"></span><span id="clock"></span><button id="full" aria-label="Pantalla completa" data-i="full"></button></header>
+<main><h1 id="hello"></h1><div id="grid"></div></main>
+<nav class="glass">
+<button data-v="all" class="on" data-i="home">Inicio</button><button data-v="fav" data-i="star">Favoritos</button><button data-v="rec" data-i="clock">Recientes</button>
+<label class="btn add" data-i="plus" tabindex="0">Juego<input id="files" type="file" accept=".html,.htm" multiple hidden></label>
+<label class="btn" data-i="folder" tabindex="0">Carpeta<input id="folder" type="file" webkitdirectory hidden></label>
+<button id="cfg" data-i="gear">Ajustes</button></nav>
+</div>
+<div id="modal" class="modal" hidden><div class="glass" id="box"></div></div>
+<div id="play" hidden><div id="bar"><button id="exit" data-i="home">Salir</button><button id="again" data-i="redo">Reiniciar</button></div><iframe id="frame" title="Juego" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay; gamepad"></iframe></div>
+<div id="boot"><i>SabroS</i></div>
+<script>
+const $=s=>document.querySelector(s);
+const THEMES={Atardecer:['#ff7a59','#7b5cff'],Océano:['#00c2d1','#2458ff'],Selva:['#7ddc5a','#00806a'],Chicle:['#ff5fb4','#8a4dff'],Lava:['#ff3b30','#ffb000']};
+let cfg={name:'',c:THEMES.Atardecer,blur:22,card:190,anim:true,sound:true},games=[],view='all',db,current;
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('sabros')||'{}'))}catch(e){}
+const req=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=no});
+const store=m=>db.transaction('g',m).objectStore('g');
+const toast=t=>{$('#hello').textContent=t;setTimeout(greet,2500)};
+const save=async g=>{try{await req(store('readwrite').put(g))}catch(e){toast('No se pudo guardar en este navegador')}};
+const I={pad:'<path d="M7 7h10a5 5 0 015 5v2a3 3 0 01-5.5 1.6L15 14H9l-1.500 1.600A3 3 0 012 14v-2a5 5 0 015-5zM7 9v4M5 11h4M16 10h.01M18 12h.01"/>',home:'<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>',star:'<path d="M12 3l2.800 5.700 6.200.900-4.500 4.400 1.100 6.200L12 17.300l-5.600 2.900 1.100-6.200L3 9.600l6.200-.900z"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',plus:'<path d="M12 5v14M5 12h14"/>',folder:'<path d="M3 6h6l2 2h10v11H3z"/>',gear:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',full:'<path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/>',redo:'<path d="M20 12a8 8 0 11-2.300-5.700M20 4v5h-5"/>',more:'<path d="M5 12h.01M12 12h.01M19 12h.01"/>'};
+const icon=n=>{const t=document.createElement('template');t.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+I[n]+'</svg>';return t.content.firstChild};
+document.querySelectorAll('[data-i]').forEach(e=>e.prepend(icon(e.dataset.i)));
+// Portada: la elegida a mano, la que trae el juego o una por defecto
+const meta=(h,n)=>new DOMParser().parseFromString(h,'text/html').querySelector(`meta[name="${n}"]`)?.content;
+const fallback=()=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${cfg.c[0]}"/><stop offset="1" stop-color="${cfg.c[1]}"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/><circle cx="240" cy="70" r="120" fill="#fff2"/><g transform="translate(54 104) scale(8)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${I.pad}</g></svg>`);
+function cover(g){const i=document.createElement('img');i.alt='';i.className='cover';if(g.auto===undefined)g.auto=detect(g.html,g.name);i.src=g.cover||g.auto||fallback();i.onerror=()=>{i.onerror=null;i.src=fallback()};return i}
+function pickCover(g){const r=el('label','Cambiar portada');r.className='btn';const f=document.createElement('input');f.type='file';f.accept='image/*';f.hidden=true;
+f.onchange=async()=>{try{const b=await createImageBitmap(f.files[0]),c=document.createElement('canvas');c.width=450;c.height=600;const k=Math.max(450/b.width,600/b.height);c.getContext('2d').drawImage(b,(450-b.width*k)/2,(600-b.height*k)/2,b.width*k,b.height*k);g.cover=c.toDataURL('image/jpeg',.85);await save(g);render();close()}catch(e){toast('No pude leer esa imagen')}};r.append(f);return r}
+function greet(){$('#hello').textContent='Hola'+(cfg.name?', '+cfg.name:'')+'. ¿A qué jugamos?'}
+let ac;function beep(f=520){if(!cfg.sound)return;try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(.06,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.12);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+.12)}catch(e){}}
+function apply(){const s=document.documentElement.style;s.setProperty('--a',cfg.c[0]);s.setProperty('--b',cfg.c[1]);s.setProperty('--blur',cfg.blur+'px');s.setProperty('--card',cfg.card+'px');document.body.classList.toggle('calm',!cfg.anim);try{localStorage.setItem('sabros',JSON.stringify(cfg))}catch(e){}greet()}
+function el(tag,text,fn){const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;return e}
+function render(){
+ let l=games.filter(g=>view!='fav'||g.fav).filter(g=>view!='rec'||g.last);
+ l.sort((a,b)=>view=='rec'?b.last-a.last:a.name.localeCompare(b.name));
+ $('#grid').replaceChildren(...l.map((g,i)=>{
+  const c=el('div','',()=>start(g));c.className='g glass';c.tabIndex=0;c.style.animationDelay=i*60+'ms';
+  const art=cover(g);
+  const n=el('span',g.name);n.className='glass';
+  const m=el('button','',e=>{e.stopPropagation();options(g)});m.setAttribute('aria-label','Opciones');m.append(icon('more'));
+  c.append(art,n,m);if(g.fav){const st=icon('star');st.classList.add('star');c.append(st)}c.onkeydown=e=>{if(e.key=='Enter'&&e.target==c)start(g)};return c}));
+ if(!l.length)$('#grid').append(el('p',view=='all'?'Toca ＋ Juego o arrastra aquí un archivo .html.':'Aún no hay juegos aquí.'));
+}
+function modal(...n){$('#box').replaceChildren(...n,el('button','Cerrar',close));$('#modal').hidden=false;beep(700)}
+function close(){$('#modal').hidden=true}
+function field(label,type,value,fn,extra={}){const r=el('label',label);r.className='row';const i=document.createElement('input');Object.assign(i,{type,...extra});if(type=='checkbox')i.checked=value;else i.value=value;i.oninput=()=>fn(type=='checkbox'?i.checked:i.value);r.append(i);return r}
+function options(g){
+ modal(el('h2',g.name),
+ field('Nombre','text',g.name,v=>{g.name=v||g.name;save(g);render()}),
+ pickCover(g),
+ el('button',g.fav?'Quitar de favoritos':'Añadir a favoritos',()=>{g.fav=!g.fav;save(g);render();close()}),
+ el('button','Borrar juego',function(){if(!this.sure){this.sure=1;this.textContent='Toca otra vez para borrar';return}games=games.filter(x=>x!=g);try{store('readwrite').delete(g.id)}catch(e){}render();close()}));
+}
+$('#cfg').onclick=()=>{
+ const t=el('div','');t.className='row';
+ for(const [n,c] of Object.entries(THEMES)){const b=el('button',n,()=>{cfg.c=c;apply()});b.style.background=`linear-gradient(90deg,${c})`;t.append(b)}
+ const set=(k,num)=>v=>{cfg[k]=num?+v:v;apply()};
+ modal(el('h2','Ajustes'),field('Tu nombre','text',cfg.name,set('name')),t,
+ field('Color principal','color',cfg.c[0],v=>{cfg.c=[v,cfg.c[1]];apply()}),
+ field('Color secundario','color',cfg.c[1],v=>{cfg.c=[cfg.c[0],v];apply()}),
+ field('Desenfoque del vidrio','range',cfg.blur,set('blur',1),{min:0,max:40}),
+ field('Tamaño de juegos','range',cfg.card,set('card',1),{min:130,max:300}),
+ field('Animaciones','checkbox',cfg.anim,set('anim')),
+ field('Sonidos','checkbox',cfg.sound,set('sound')));
+};
+// El juego corre aislado; su localStorage se guarda dentro de cada juego
+function wrap(g){
+ const data=JSON.stringify(g.data||{}).replace(/</g,'\\u003c');
+ const shim=`<script>(()=>{const d=${data},s=()=>parent.postMessage({save:d},'*');Object.defineProperty(window,'localStorage',{value:{getItem:k=>k in d?d[k]:null,setItem:(k,v)=>{d[k]=String(v);s()},removeItem:k=>{delete d[k];s()},clear:()=>{for(const k in d)delete d[k];s()},key:i=>Object.keys(d)[i]??null,get length(){return Object.keys(d).length}}})})()<\/script>`;
+ const m=g.html.match(/<head[^>]*>|<!doctype[^>]*>/i);
+ const p=m?m.index+m[0].length:0;return g.html.slice(0,p)+shim+g.html.slice(p);
+}
+addEventListener('message',e=>{if(current&&e.source==$('#frame').contentWindow&&e.data?.save){current.data=e.data.save;save(current)}});
+function start(g){current=g;g.last=Date.now();save(g);beep(880);$('#play').hidden=false;$('#frame').srcdoc=wrap(g);$('#frame').focus()}
+function stop(){$('#play').hidden=true;$('#frame').srcdoc='';current=null;render()}
+$('#exit').onclick=stop;$('#again').onclick=()=>start(current);
+const esc=t=>t.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pageTitle=h=>{const t=h.slice(0,60000).match(/<title[^>]*>([^<]{1,80})</i);return t?t[1].replace(/&amp;/g,'&').replace(/&#39;|&#x27;/g,"'").replace(/&quot;/g,'"').trim():''};
+function detect(h,title){
+ const m=meta(h,'sabros:cover');if(m&&/^data:image\//.test(m))return m;
+ const og=h.slice(0,60000).match(/<meta[^>]+og:image[^>]+content=["'](data:image\/[^"']+)/i);if(og)return og[1];
+ const im=h.slice(0,400000).match(/data:image\/(?:png|jpe?g|webp);base64,[A-Za-z0-9+/=]{200,}/);if(im)return im[0];
+ const cols=[...new Set(h.slice(0,40000).match(/#[0-9a-f]{6}\b/gi)||[])].filter(c=>!/^#(fff|ffffff|000|000000|111111|222222)$/i.test(c));
+ const [c1,c2]=cols.length>1?cols:['#3d6b14','#0d1a12'];
+ const lines=[];let cur='';for(const w of (title||'Juego').split(/\s+/)){if(cur&&(cur+' '+w).length>11){lines.push(cur);cur=w}else cur=(cur+' '+w).trim()}if(cur)lines.push(cur);
+ const t=lines.map((l,i)=>`<text x="150" y="${200-(lines.length-1)*26+i*56}" font-size="${l.length>9?38:46}">${esc(l)}</text>`).join('');
+ const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 400"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="300" height="400" fill="url(#g)"/><circle cx="235" cy="70" r="110" fill="#fff2"/><circle cx="40" cy="360" r="90" fill="#0002"/><g text-anchor="middle" font-family="Impact,system-ui" font-weight="900" fill="#fff" stroke="#0007" stroke-width="5" paint-order="stroke">${t}</g></svg>`;
+ return 'data:image/svg+xml,'+encodeURIComponent(svg);
+}
+const bare=h=>h.replace(/<meta name="sabros:[^>]*>/g,'').replace(/\s+/g,'');
+const key=n=>n.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+let dup=[],added=0;
+async function add(name,html){name=meta(html,'sabros:title')||pageTitle(html)||name;const h=bare(html),old=games.find(g=>key(g.name)==key(name)||bare(g.html)==h);
+if(old){dup.push(old.name);return}const g={id:Date.now()+''+Math.random(),name,html,auto:detect(html,name)};games.push(g);added++;await save(g);return g}
+const dataURL=f=>new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(f)});
+// entries: [{path, file}]. Si hay index.html se arma la carpeta en un solo juego
+async function importAll(entries){
+ dup=[];added=0;const htmls=entries.filter(x=>/\.html?$/i.test(x.path));
+ if(!htmls.length)return toast('No encontré ningún archivo .html');
+ const main=htmls.find(x=>/(^|\/)index\.html?$/i.test(x.path));
+ if(main&&main.path.includes('/')){
+  const dir=main.path.slice(0,main.path.lastIndexOf('/')+1);
+  let html=await main.file.text();
+  const rest=entries.filter(x=>x!=main&&x.path.startsWith(dir)).map(x=>({p:x.path.slice(dir.length),f:x.file}));
+  for(const x of rest.filter(x=>/\.(js|css)$/i.test(x.p))){
+   const code=await x.f.text(),p=x.p.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+   html=x.p.endsWith('.js')
+    ?html.replace(new RegExp(`<script([^>]*?)\\ssrc=["'](?:\\./)?${p}["']([^>]*)>\\s*<\/script>`,'gi'),(_,a,b)=>`<script${a}${b}>${code.replace(/<\/script/gi,'<\\/script')}<\/script>`)
+    :html.replace(new RegExp(`<link[^>]*href=["'](?:\\./)?${p}["'][^>]*>`,'gi'),()=>`<style>${code}</style>`);
+  }
+  for(const x of rest.filter(x=>!/\.(js|css|html?)$/i.test(x.p)).sort((a,b)=>b.p.length-a.p.length)){
+   const u=await dataURL(x.f);for(const q of ['"',"'",'(']){html=html.split(q+'./'+x.p).join(q+u).split(q+x.p).join(q+u)}
+  }
+  const nuevo=await add(dir.split('/').filter(Boolean).pop()||'Mi juego',html);
+  const im=rest.find(x=>/^(portada|cover)\.(png|jpe?g|webp)$/i.test(x.p));if(im&&nuevo){nuevo.cover=await dataURL(im.f);await save(nuevo)}
+ }else for(const x of htmls)await add(x.file.name.replace(/\.html?$/i,''),await x.file.text());
+ view='all';render();beep(990);if(dup.length){beep(180);modal(el('h2','Juego repetido'),el('p','Ya tienes: '+dup.join(', ')+'. No lo agregué otra vez. Para actualizarlo, borra primero la copia anterior.'))}else toast('Juego guardado');
+}
+for(const id of ['#files','#folder'])$(id).onchange=async e=>{await importAll([...e.target.files].map(f=>({path:f.webkitRelativePath||f.name,file:f})));e.target.value=''};
+async function walk(en,out){
+ if(en.isFile)out.push({path:en.fullPath.slice(1),file:await new Promise((a,b)=>en.file(a,b))});
+ else{const r=en.createReader();let l;do{l=await new Promise((a,b)=>r.readEntries(a,b));for(const c of l)await walk(c,out)}while(l.length)}
+}
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('drag')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drag')});
+addEventListener('drop',async e=>{e.preventDefault();document.body.classList.remove('drag');
+ const ens=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),out=[];
+ for(const en of ens){const one=[];await walk(en,one);if(en.isDirectory)await importAll(one);else out.push(...one)}
+ const rep=[];for(const x of out){await importAll([{path:x.file.name,file:x.file}]);rep.push(...dup)}
+ if(rep.length)modal(el('h2','Juego repetido'),el('p','Ya tienes: '+rep.join(', ')+'. No se agregó otra vez.'));
+});
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x==b));beep();render()});
+document.querySelectorAll('label.btn').forEach(l=>l.onkeydown=e=>{if(e.key=='Enter')l.click()});
+$('#full').onclick=()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>toast('Pantalla completa no disponible aquí'))};
+function move(d){const l=[...document.querySelectorAll($('#modal').hidden?'.g':'#box button')];if(!l.length)return;l[(l.indexOf(document.activeElement)+d+l.length)%l.length].focus();beep(420)}
+addEventListener('keydown',e=>{if(e.key=='Escape')close();if(e.target.tagName!='INPUT'){if(e.key=='ArrowRight')move(1);if(e.key=='ArrowLeft')move(-1)}});
+let prev=[];(function pad(){const p=navigator.getGamepads?.()[0];if(p&&$('#play').hidden){const n=p.buttons.map(b=>b.pressed),hit=i=>n[i]&&!prev[i];if(hit(15))move(1);if(hit(14))move(-1);if(hit(0))document.activeElement.click();if(hit(1))close();prev=n}requestAnimationFrame(pad)})();
+function tick(){$('#clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}setInterval(tick,5000);tick();
+navigator.getBattery?.().then(b=>{const u=()=>$('#bat').textContent=Math.round(b.level*100)+'%';u();b.onlevelchange=u});
+apply();render();
+(async()=>{try{const r=indexedDB.open('sabros',1);r.onupgradeneeded=()=>r.result.createObjectStore('g',{keyPath:'id'});db=await req(r);games=await req(store('readonly').getAll());render()}catch(e){toast('Este navegador no permite guardar juegos')}})();
+</script></body></html>
