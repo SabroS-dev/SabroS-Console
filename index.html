@@ -63,6 +63,56 @@ header b{display:flex;align-items:center;gap:8px}
 <div id="play" hidden><div id="bar"><button id="exit" data-i="home">Salir</button><button id="again" data-i="redo">Reiniciar</button></div><iframe id="frame" title="Juego" sandbox="allow-scripts allow-pointer-lock" allow="fullscreen; autoplay; gamepad"></iframe></div>
 <div id="boot"><i>SabroS</i></div>
 <script>
+// ===== PEGA AQUÍ TU CONFIGURACIÓN DE FIREBASE =====
+const FIREBASE={apiKey:'',authDomain:'',projectId:'',databaseURL:'',appId:''};
+if(!window.claude?.use){
+ window.sabrosFB=true;
+ let listo;const ready=new Promise(r=>listo=r);
+ const low=n=>n.trim().toLowerCase().replace(/[^a-z0-9_]/g,'');
+ function room(path,uid){
+  const rt=firebase.database(),base=rt.ref('rooms/'+path.replace(/[.#$\[\]\/]/g,'_')),mine=base.push(),id=mine.key,state={},fns=[],subs=[];let list=[];
+  const put=()=>{mine.onDisconnect().remove();return mine.set({uid,s:JSON.stringify(state)})};
+  const h=base.on('value',s=>{list=Object.entries(s.val()||{}).map(([k,v])=>({peer:k,isMe:k==id,presence:JSON.parse(v.s||'{}')}));fns.forEach(f=>f({peers:list}))});
+  return{peers:()=>list,presence:p=>{Object.assign(state,p);return put()},onPeers:f=>{fns.push(f);f({peers:list})},
+   emit:(t,d)=>{const e=rt.ref('events').child(base.key).push();e.onDisconnect().remove();e.set({t,d:JSON.stringify(d??null),from:id});setTimeout(()=>e.remove(),8000)},
+   on:(t,f)=>{const r=rt.ref('events').child(base.key);subs.push([r,r.on('child_added',s=>{const v=s.val();if(v.t==t)f(JSON.parse(v.d),{peer:v.from})})])},
+   leave:()=>{base.off('value',h);subs.forEach(([r,c])=>r.off('child_added',c));mine.remove()}};
+ }
+ window.claude={use:async c=>{const uid=await ready;if(!uid)return null;
+  if(c=='db')return firebase.firestore();
+  if(c=='user')return{id:async()=>uid};
+  if(c=='room')return Object.assign(room('lobby',uid),{join:async n=>room(n,uid)});
+  return null}};
+ const foto=file=>new Promise(async ok=>{try{const b=await createImageBitmap(file),c=document.createElement('canvas'),k=Math.max(128/b.width,128/b.height);c.width=c.height=128;c.getContext('2d').drawImage(b,(128-b.width*k)/2,(128-b.height*k)/2,b.width*k,b.height*k);ok(c.toDataURL('image/jpeg',.7))}catch(e){ok('')}});
+ function gate(msg){
+  const w=$('#who'),mk=(ph,type)=>Object.assign(document.createElement('input'),{placeholder:ph,type,maxLength:40});
+  const u=mk('Usuario','text'),p=mk('Contraseña (mínimo 6)','password'),f=mk('','file');f.accept='image/*';
+  const err=el('p',msg||'');
+  const go=async nuevo=>{const n=low(u.value);if(n.length<3||p.value.length<6){err.textContent='Usuario de 3+ letras o números y contraseña de 6+';return}
+   try{const a=firebase.auth(),mail=n+'@sabros.app';
+    if(nuevo){window.nuevaFoto=f.files[0]?await foto(f.files[0]):'';await a.createUserWithEmailAndPassword(mail,p.value)}else await a.signInWithEmailAndPassword(mail,p.value)}
+   catch(e){err.textContent=e.code=='auth/email-already-in-use'?'Ese usuario ya existe':'No se pudo entrar. Revisa usuario, contraseña e internet.'}};
+  w.replaceChildren(el('h2','SabroS ID'),u,p,el('label','Foto de perfil (opcional, al crear)'),f,el('button','Iniciar sesión',()=>go(false)),el('button','Crear cuenta',()=>go(true)),err);w.hidden=false;
+ }
+ function entrar(user){
+  const name=user.email.split('@')[0];
+  let pr=cfg.profiles.find(x=>x.uid==user.uid)||cfg.profiles.find(x=>!x.uid);
+  if(!pr){pr={id:user.uid,time:0,plays:0};cfg.profiles.push(pr)}
+  Object.assign(pr,{uid:user.uid,name});if(window.nuevaFoto)pr.photo=window.nuevaFoto;
+  prof=pr;cfg.pid=pr.id;apply();render();$('#who').hidden=true;listo(user.uid);
+ }
+ addEventListener('load',()=>setTimeout(async()=>{
+  const local=who;who=()=>{};
+  if(!FIREBASE.apiKey){who=local;listo(null);$('#who').replaceChildren(el('h2','Falta conectar el modo online'),el('p','Pega tu configuración de Firebase en el archivo.'),el('button','Jugar sin conexión',()=>$('#who').hidden=true));$('#who').hidden=false;return}
+  try{for(const m of ['app','auth','firestore','database'])await new Promise((ok,no)=>{const s=document.createElement('script');s.src=`https://www.gstatic.com/firebasejs/10.12.2/firebase-${m}-compat.js`;s.onload=ok;s.onerror=no;document.head.append(s)});
+   firebase.initializeApp(FIREBASE);let dentro=false;
+   firebase.auth().onAuthStateChanged(us=>{if(us){dentro=true;entrar(us)}else if(dentro)location.reload();else gate()});
+   who=()=>firebase.auth().signOut();
+  }catch(e){who=local;listo(null);$('#who').replaceChildren(el('p','No hay conexión con el servidor.'),el('button','Jugar sin conexión',()=>$('#who').hidden=true));$('#who').hidden=false}
+ },2900));
+}
+</script>
+<script>
 const $=s=>document.querySelector(s);
 const THEMES={Atardecer:['#ff7a59','#7b5cff'],Océano:['#00c2d1','#2458ff'],Selva:['#7ddc5a','#00806a'],Chicle:['#ff5fb4','#8a4dff'],Lava:['#ff3b30','#ffb000']};
 let cfg={name:'',c:THEMES.Atardecer,blur:22,card:190,anim:true,sound:true},games=[],view='all',db,current;
@@ -190,7 +240,7 @@ function move(d){const l=[...document.querySelectorAll($('#modal').hidden?'.g':'
 addEventListener('keydown',e=>{if(e.key=='Escape')close();if(e.target.tagName!='INPUT'){if(e.key=='ArrowRight')move(1);if(e.key=='ArrowLeft')move(-1)}});
 let prev=[];(function pad(){const p=navigator.getGamepads?.()[0];if(p&&$('#play').hidden){const n=p.buttons.map(b=>b.pressed),hit=i=>n[i]&&!prev[i];if(hit(15))move(1);if(hit(14))move(-1);if(hit(0))document.activeElement.click();if(hit(1))close();prev=n}requestAnimationFrame(pad)})();
 function tick(){$('#clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}setInterval(tick,5000);tick();
-navigator.getBattery?.().then(b=>{const u=()=>$('#bat').textContent=Math.round(b.level*100)+'%';u();b.onlevelchange=u});
+navigator.getBattery?.().then(b=>{const u=()=>$('#bat').textContent=(b.charging?'⚡ Cargando ':'')+Math.round(b.level*100)+'%';u();b.onlevelchange=b.onchargingchange=u});
 apply();render();
 (async()=>{try{const r=indexedDB.open('sabros',1);r.onupgradeneeded=()=>r.result.createObjectStore('g',{keyPath:'id'});db=await req(r);games=await req(store('readonly').getAll());render()}catch(e){toast('Este navegador no permite guardar juegos')}})();
 </script><style>
@@ -264,7 +314,7 @@ start=g=>{count();leaveAll();g.saves=g.saves||{p1:g.data||{}};g.data=g.saves[pro
 const baseStop=stop;
 $('#exit').onclick=()=>{count();leaveAll();baseStop()};$('#again').onclick=()=>start(current);
 const acc=el('button','Cuenta',account);acc.prepend(icon('pad'));$('nav').append(acc);
-greet();render();setTimeout(who,2800);
+greet();render();setTimeout(()=>{if(!window.sabrosFB)who()},2800);
 </script>
 <style>
 #modal{z-index:10}#bar{display:none!important}
@@ -276,7 +326,7 @@ greet();render();setTimeout(who,2800);
 <script>
 let DB=null,uid=null,people={},online=new Set(),refresh=null,paused=false;
 const me=()=>people[uid]||{name:prof.name,friends:[],posts:[],msgs:[]};
-async function write(part){if(!uid)throw 0;const d={...me(),...part,name:prof.name};people[uid]=d;await DB.doc('social/'+uid).set(d)}
+async function write(part){if(!uid)throw 0;const d={...me(),...part,name:prof.name};if(prof.photo)d.photo=prof.photo;people[uid]=d;await DB.doc('social/'+uid).set(d)}
 (async()=>{if(!window.claude?.use)return;try{
  const [db,user,room]=await Promise.all(['db','user','room'].map(c=>claude.use(c)));if(!db||!user)return;DB=db;uid=await user.id();
  db.collection('social').onSnapshot(s=>{people={};s.docs.forEach(d=>people[d.id]=d.data());if(!s.metadata?.fromCache&&!people[uid])write({}).catch(()=>{});refresh?.()},()=>{});
@@ -285,19 +335,19 @@ async function write(part){if(!uid)throw 0;const d={...me(),...part,name:prof.na
 const txt=(ph,fn)=>{const i=document.createElement('input');i.placeholder=ph;i.maxLength=200;const go=async()=>{const v=i.value.trim();if(!v)return;try{await fn(v);i.value='';refresh?.()}catch(e){i.value='';i.placeholder='No se pudo enviar (sin permiso)'}};i.onkeydown=e=>{if(e.key=='Enter')go()};const r=el('div','');r.className='row';r.append(i,el('button','Enviar',go));return r};
 const bubble=(t,img)=>{const d=el('div',t);d.className='msg';if(img?.startsWith('data:image/')){const i=document.createElement('img');i.src=img;d.append(i)}return d};
 const panel=(nodes,fill)=>{const f=el('div','');f.className='feed';refresh=()=>{if($('#modal').hidden||!f.isConnected)return;fill(f)};modal(...nodes.map(n=>n||f));refresh()};
-const offline=()=>modal(el('h2','Social'),el('p','Abre la consola en claude.ai con tu sesión iniciada. El archivo descargado no tiene chat.'));
+const offline=()=>modal(el('h2','Social'),el('p','Inicia sesión con internet. En GitHub necesitas pegar tu configuración de Firebase en el archivo.'));
 function social(){if(!uid)return offline();
- panel([el('h2','Amigos'),null],f=>{const mine=me().friends;const l=Object.entries(people).filter(([k])=>k!=uid);
+ const q=Object.assign(document.createElement('input'),{placeholder:'Buscar usuario'});q.oninput=()=>refresh();panel([el('h2','Amigos'),q,null],f=>{const mine=me().friends;const l=Object.entries(people).filter(([k,p])=>k!=uid&&p.name?.toLowerCase().includes(q.value.trim().toLowerCase()));
   f.replaceChildren(...l.map(([k,p])=>{const r=el('div','');r.className='row msg';const fr=mine.includes(k);
-   r.append(el('span',(online.has(k)?'● ':'○ ')+p.name+(p.friends?.includes(uid)&&!fr?' te agregó':'')),el('button',fr?'Chat':'Agregar',()=>fr?chat(k):write({friends:[...mine,k]}).then(refresh).catch(()=>{r.append(el('span','Sin permiso'))})));return r}));
-  if(!l.length)f.append(el('p','Aún no ha entrado nadie más. Comparte la consola con tus amigos.'))})}
+   r.append(el('span',(online.has(k)?'● ':'○ ')+p.name+(p.friends?.includes(uid)&&!fr?' te agregó':'')),el('button',fr?'Chat':'Agregar',()=>fr?chat(k):write({friends:[...mine,k]}).then(refresh).catch(()=>{r.append(el('span','Sin permiso'))})));if(p.photo?.startsWith('data:image/')){const im=el('img','');im.src=p.photo;im.width=im.height=36;im.style.borderRadius='50%';r.prepend(im)}return r}));
+  if(!l.length)f.append(el('p',q.value?'No encontré ese usuario.':'Aún no ha entrado nadie más. Comparte la consola con tus amigos.'))})}
 function chat(k){panel([el('h2',people[k]?.name||'Chat'),null,txt('Mensaje',v=>write({msgs:[...me().msgs,{to:k,t:v,ts:Date.now()}].slice(-60)}))],f=>{
  const l=[...me().msgs.filter(m=>m.to==k).map(m=>({...m,n:'Tú'})),...(people[k]?.msgs||[]).filter(m=>m.to==uid).map(m=>({...m,n:people[k].name}))].sort((a,b)=>a.ts-b.ts);
  f.replaceChildren(...l.map(m=>bubble(m.n+': '+m.t)));f.scrollTop=f.scrollHeight})}
 // Centro del juego: capturas propias e hilo compartido
 const post=(g,t,img)=>write({posts:[...me().posts,{g:key(g.name),t,img:img||'',ts:Date.now()}].slice(-8)});
 function hub(g){const shots=el('div','');shots.className='feed';
- (g.shots||[]).forEach(u=>{const b=bubble('',u);b.append(el('button','Publicar captura',async function(){try{const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=240;c.height=240*i.height/i.width;c.getContext('2d').drawImage(i,0,0,c.width,c.height);await post(g,'Mi captura',c.toDataURL('image/jpeg',.5));this.textContent='Publicada';refresh?.()}catch(e){this.textContent='No se pudo publicar'}}));shots.append(b)});
+ (g.shots||[]).forEach((u,n)=>{const b=bubble('',u);const t=Object.assign(document.createElement('input'),{placeholder:'Texto para la captura',maxLength:40});b.append(t,el('button','Poner texto',async()=>{if(!t.value.trim())return;const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=i.width;c.height=i.height;const x=c.getContext('2d');x.drawImage(i,0,0);const z=Math.max(14,i.width/14);x.font=`bold ${z}px system-ui`;x.textAlign='center';x.lineWidth=z/5;x.strokeStyle='#000';x.fillStyle='#fff';x.strokeText(t.value,c.width/2,c.height-z*.7,c.width-16);x.fillText(t.value,c.width/2,c.height-z*.7,c.width-16);g.shots[n]=c.toDataURL('image/jpeg',.8);await save(g);hub(g)}));b.append(el('button','Publicar captura',async function(){try{const i=new Image();i.src=u;await i.decode();const c=document.createElement('canvas');c.width=240;c.height=240*i.height/i.width;c.getContext('2d').drawImage(i,0,0,c.width,c.height);await post(g,'Mi captura',c.toDataURL('image/jpeg',.5));this.textContent='Publicada';refresh?.()}catch(e){this.textContent='No se pudo publicar'}}));shots.append(b)});
  if(!g.shots?.length)shots.append(el('p','Aún no hay capturas. Tómalas desde el menú dentro del juego.'));
  panel([el('h2',g.name),el('h3','Tus capturas'),shots,el('h3','Comunidad'),null,...(uid?[txt('Escribe sobre este juego',v=>post(g,v))]:[])],f=>{
   const l=Object.values(people).flatMap(p=>(p.posts||[]).filter(x=>x.g==key(g.name)).map(x=>({...x,n:p.name}))).sort((a,b)=>b.ts-a.ts);
@@ -341,5 +391,20 @@ addEventListener('message',e=>{const d=e.data;if(!current||e.source!==$('#frame'
 let home=false;(function poll(){const h=!!navigator.getGamepads?.()[0]?.buttons[16]?.pressed;if(h&&!home&&current)paused?close():menu();home=h;requestAnimationFrame(poll)})();
 const so=el('button','Amigos',social);so.prepend(icon('star'));$('nav').append(so);
 render();
+</script>
+<script>
+const LOG=[
+['3.1','Historial de actualizaciones y número de versión en Ajustes.'],
+['3.0','Cuentas con usuario, contraseña y foto; modo online para GitHub con Firebase; buscar amigos; texto en capturas; aviso de carga junto a la batería.'],
+['2.2','Arreglo: no cargaban el menú dentro del juego ni la parte social.'],
+['2.1','Amigos, chat, comunidad por juego, menú con pausa y capturas, y estado de la red.'],
+['2.0','Nueva intro, perfiles, banner y carrusel, buscador, logros y puente multijugador.'],
+['1.3','Nombre y portada detectados automáticamente.'],
+['1.2','Bloqueo de juegos repetidos.'],
+['1.1','Iconos y botones nuevos; portadas para los juegos.'],
+['1.0','Primera versión: importar, guardar y jugar, temas y ajustes.']];
+const baseCfg=$('#cfg').onclick;
+function changelog(){const f=el('div','');f.className='feed';f.append(...LOG.map(([v,t])=>{const d=el('div','');d.className='msg';d.append(el('b','Versión '+v),el('p',t));return d}));modal(el('h2','Novedades'),f)}
+$('#cfg').onclick=()=>{baseCfg();$('#box').lastChild.before(el('p','SabroS Console · versión '+LOG[0][0]),el('button','Ver novedades',changelog))};
 </script>
 </body></html>
